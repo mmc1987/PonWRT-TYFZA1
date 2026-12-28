@@ -38,6 +38,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
       REPLACE_RELEASE: ${{ inputs.replace_release && 'true' || 'false' }}
+      CONFIG_REPO_URL: https://github.com/mmc1987/Openwrt_etc
+      CONFIG_REPO_BRANCH: tyfza1
+      CONFIG_REPO_PATH: backup-OpenWrt
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -89,6 +92,39 @@ jobs:
           python3 scripts/test_storage_boards.py
       - name: Obtain locked OpenWrt source
         run: sh port/scripts/prepare.sh sources/openwrt
+      - name: Load private config overlay
+        env:
+          CONFIG_REPO_TOKEN: ${{ secrets.CONFIG_REPO_TOKEN || secrets.ACTIONS_TRIGGER_PAT }}
+        run: |
+          if [ -z "$CONFIG_REPO_TOKEN" ]; then
+            echo "::warning::CONFIG_REPO_TOKEN is not set. Skipping private config overlay."
+            exit 0
+          fi
+          if ! git clone --depth 1 -b "$CONFIG_REPO_BRANCH" \
+            "https://x-access-token:${CONFIG_REPO_TOKEN}@github.com/mmc1987/Openwrt_etc.git" \
+            private-config 2>/dev/null; then
+            echo "::error::Failed to clone $CONFIG_REPO_URL ($CONFIG_REPO_BRANCH)."
+            exit 1
+          fi
+          if [ -d "private-config/etc" ]; then
+            SRC="private-config/etc"
+          elif [ -n "$CONFIG_REPO_PATH" ] && [ -d "private-config/$CONFIG_REPO_PATH/etc" ]; then
+            SRC="private-config/$CONFIG_REPO_PATH/etc"
+          else
+            echo "::error::$CONFIG_REPO_URL ($CONFIG_REPO_BRANCH) has no etc/ overlay."
+            rm -rf private-config
+            exit 1
+          fi
+          echo "Using overlay source: $SRC"
+          mkdir -p sources/openwrt/files/etc
+          # Host keys and TLS private keys are generated on first boot; never bake them into images.
+          rsync -a --exclude='.git' --exclude='.DS_Store' \
+            --exclude='/dropbear/dropbear_rsa_host_key' \
+            --exclude='/dropbear/dropbear_ed25519_host_key' \
+            --exclude='/dropbear/dropbear_ecdsa_host_key' \
+            --exclude='/uhttpd.key' --exclude='/uhttpd.crt' \
+            "$SRC/" sources/openwrt/files/etc/
+          rm -rf private-config
       - name: Verify sysupgrade board identities
         run: python3 scripts/test_sysupgrade_board.py
       - name: Prepare OMCI compiler
@@ -124,7 +160,7 @@ jobs:
         env:
           TYFZA1_RUNTIME_INPUTS: ${{ github.workspace }}/artifacts/runtime-inputs
           TYFZA1_SIGNING_KEYS: ${{ github.workspace }}/artifacts/signing
-          TYFZA1_CONFIG: ${{ inputs.config_file }}
+          TYFZA1_CONFIG: ${{ inputs.config_file || 'configs/tyfza1-custom.config' }}
         run: |
           export PATH="/usr/lib/llvm-18/bin:$PATH"
           sh port/scripts/build.sh sources/openwrt "$(nproc)" 2>&1 | tee artifacts/build.log

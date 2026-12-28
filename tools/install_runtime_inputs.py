@@ -24,6 +24,12 @@ for mode in ('epon', 'epon_d10g', 'epon_bi10g', 'gpon', 'xgpon', 'xgspon'):
         raise ValueError(f'Missing common SerDes firmware: {mode}')
 config = args.output / 'etc/config/pon'
 config.parent.mkdir(parents=True, exist_ok=True)
-shutil.copyfile(root / 'port/overlay/target/linux/rtl9617c/base-files/etc/config/pon', config)
-config.chmod(0o600)
-print('Installed common runtime inputs; subscriber configuration remains empty')
+# A pre-injected subscriber config (LOID etc. from the private overlay) is
+# authoritative; only fill in the bare template when the image has none.
+if config.is_file():
+    config.chmod(0o600)
+    print('Preserved pre-injected etc/config/pon')
+else:
+    shutil.copyfile(root / 'port/overlay/target/linux/rtl9617c/base-files/etc/config/pon', config)
+    config.chmod(0o600)
+    print('Installed common runtime inputs; subscriber configuration remains empty')
