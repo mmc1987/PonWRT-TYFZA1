@@ -164,6 +164,14 @@ jobs:
         run: |
           export PATH="/usr/lib/llvm-18/bin:$PATH"
           sh port/scripts/build.sh sources/openwrt "$(nproc)" 2>&1 | tee artifacts/build.log
+      - name: Upload failed build logs
+        if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: build-logs-failure
+          path: sources/openwrt/logs
+          retention-days: 1
+          if-no-files-found: ignore
       - name: Verify built board variants
         run: |
           kernel=$(python3 port/tools/project_paths.py --kernel-directory sources/openwrt)

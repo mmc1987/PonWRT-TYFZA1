@@ -136,4 +136,4 @@
 +	flow_offload_refresh_bridge(flow, dir, jiffies);
  
  	nf_flow_encap_pop(skb, tuplehash);
- 
+ 	skb_set_transport_header(skb, sizeof(*ip6h));

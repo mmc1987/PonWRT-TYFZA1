@@ -29,9 +29,10 @@
  	struct inet_sock *inet = inet_sk(sk);
  	struct net *net = sock_net(sk);
  	struct ip_options *opt = NULL;
-@@ -1412,25 +1406,6 @@
+@@ -1412,26 +1406,7 @@
  	u8 pmtudisc, ttl;
  	__be16 df = 0;
+ 	int segs;
  
 -	skb = __skb_dequeue(queue);
 -	if (!skb)
@@ -64,14 +65,13 @@
  		opt = cork->opt;
  
  	if (cork->ttl != 0)
-@@ -1463,7 +1438,7 @@
+@@ -1463,6 +1438,6 @@
  	iph->tos = (cork->tos != -1) ? cork->tos : READ_ONCE(inet->tos);
  	iph->frag_off = df;
  	iph->ttl = ttl;
 -	iph->protocol = sk->sk_protocol;
 +	iph->protocol = linear_udp ? IPPROTO_UDP : sk->sk_protocol;
  	ip_copy_addrs(iph, fl4);
- 	ip_select_ident(net, skb, sk);
  
 @@ -1474,7 +1449,7 @@
  

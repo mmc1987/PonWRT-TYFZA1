@@ -1,58 +1,10 @@
-Keep neighbour resolution active on routed flows and invalidate cached
-Ethernet destinations when the next hop changes. Check both directions
-before publishing a direct rule, on software hits and during hardware GC.
-
---- a/net/netfilter/nf_flow_table_ip.c
-+++ b/net/netfilter/nf_flow_table_ip.c
-@@ -338,6 +338,8 @@
- 	const void		*dest;
- 	const void		*source;
- 	struct net_device	*outdev;
-+	struct neighbour	*neigh;
-+	bool			is_v6gw;
- };
- 
- static unsigned int nf_flow_queue_xmit(struct net *net, struct sk_buff *skb,
-@@ -353,6 +355,10 @@
- 	}
- 
- 	skb->dev = dev;
-+	if (xmit->neigh) {
-+		neigh_output(xmit->neigh, skb, xmit->is_v6gw);
-+		return NF_STOLEN;
-+	}
- 	dev_hard_header(skb, dev, ntohs(skb->protocol),
- 			xmit->dest, xmit->source, skb->len);
- 	dev_queue_xmit(skb);
-@@ -474,12 +480,12 @@
- 			flow_offload_teardown(flow);
- 			return NF_DROP;
- 		}
--		neigh = ip_neigh_gw4(rt->dst.dev, rt_nexthop(rt, flow->tuplehash[!dir].tuple.src_v4.s_addr));
-+		neigh = ip_neigh_for_gw(rt, skb, &xmit.is_v6gw);
- 		if (IS_ERR(neigh)) {
- 			flow_offload_teardown(flow);
- 			return NF_DROP;
- 		}
--		xmit.dest = neigh->ha;
-+		xmit.neigh = neigh;
- 		skb_dst_drop(skb);
- 		skb_dst_set_noref(skb, &rt->dst);
- 		break;
-@@ -790,7 +796,7 @@
- 			flow_offload_teardown(flow);
- 			return NF_DROP;
- 		}
--		xmit.dest = neigh->ha;
-+		xmit.neigh = neigh;
- 		skb_dst_drop(skb);
- 		skb_dst_set_noref(skb, &rt->dst);
- 		break;
+diff --git a/include/net/netfilter/nf_flow_table.h b/include/net/netfilter/nf_flow_table.h
+index 63d39a0e6ab..7e029337bdc 100644
 --- a/include/net/netfilter/nf_flow_table.h
 +++ b/include/net/netfilter/nf_flow_table.h
-@@ -189,8 +189,11 @@
- 	u16					type;
+@@ -193,8 +193,11 @@ struct flow_offload {
  	u32					timeout;
+ 	u32					priority;
  	struct rcu_head				rcu_head;
 +	struct neighbour			*neigh[FLOW_OFFLOAD_DIR_MAX];
  };
@@ -62,10 +14,12 @@ before publishing a direct rule, on software hits and during hardware GC.
  #define NF_FLOW_TIMEOUT (30 * HZ)
  #define nf_flowtable_time_stamp	(u32)jiffies
  
+diff --git a/net/netfilter/nf_flow_table_core.c b/net/netfilter/nf_flow_table_core.c
+index f9776b8f6dd..7cedadb8347 100644
 --- a/net/netfilter/nf_flow_table_core.c
 +++ b/net/netfilter/nf_flow_table_core.c
-@@ -6,6 +6,8 @@
- #include <linux/rhashtable.h>
+@@ -7,6 +7,8 @@
+ #include <linux/if_vlan.h>
  #include <linux/netdevice.h>
  #include <linux/if_bridge.h>
 +#include <linux/if_arp.h>
@@ -73,7 +27,7 @@ before publishing a direct rule, on software hits and during hardware GC.
  #include <net/ip.h>
  #include <net/ip6_route.h>
  #include <net/netfilter/nf_flow_table.h>
-@@ -131,6 +133,12 @@
+@@ -135,6 +137,12 @@ static int flow_offload_fill_route(struct flow_offload *flow,
  		flow_tuple->out.bridge_ifidx = route->tuple[dir].out.bridge_ifindex;
  		flow_tuple->out.bridge_port = route->tuple[dir].out.bridge_port;
  		flow_tuple->out.bridge_vid = route->tuple[dir].out.bridge_vid;
@@ -86,7 +40,7 @@ before publishing a direct rule, on software hits and during hardware GC.
  		dst_release(dst);
  		break;
  	case FLOW_OFFLOAD_XMIT_XFRM:
-@@ -256,7 +264,11 @@
+@@ -260,7 +268,11 @@ static void flow_offload_route_release(struct flow_offload *flow)
  static void flow_offload_free_rcu(struct rcu_head *rcu_head)
  {
  	struct flow_offload *flow = container_of(rcu_head, struct flow_offload, rcu_head);
@@ -98,7 +52,7 @@ before publishing a direct rule, on software hits and during hardware GC.
  	nf_ct_put(flow->ct);
  	kfree(flow);
  }
-@@ -327,10 +339,32 @@
+@@ -331,10 +343,32 @@ unsigned long flow_offload_get_timeout(struct flow_offload *flow)
  	return timeout;
  }
  
@@ -131,7 +85,7 @@ before publishing a direct rule, on software hits and during hardware GC.
  	flow->timeout = nf_flowtable_time_stamp + flow_offload_get_timeout(flow);
  
  	err = rhashtable_insert_fast(&flow_table->rhashtable,
-@@ -445,7 +479,7 @@
+@@ -451,7 +485,7 @@ flow_offload_lookup(struct nf_flowtable *flow_table,
  
  	if (unlikely(nf_ct_is_dying(flow->ct)))
  		return NULL;
@@ -140,17 +94,67 @@ before publishing a direct rule, on software hits and during hardware GC.
  		flow_offload_teardown(flow);
  		return NULL;
  	}
-@@ -609,6 +643,7 @@
+@@ -649,6 +683,7 @@ static void nf_flow_offload_gc_step(struct nf_flowtable *flow_table,
  
  	if (nf_flow_has_expired(flow) ||
  	    nf_ct_is_dying(flow->ct) ||
 +	    nf_flow_neigh_changed(flow) ||
  	    nf_flow_bridge_changed(flow) ||
- 	    nf_flow_custom_gc(flow_table, flow)) {
- 		flow_offload_teardown(flow);
+ 	    !nf_flow_dst_valid(flow_table, flow, FLOW_OFFLOAD_DIR_ORIGINAL) ||
+ 	    !nf_flow_dst_valid(flow_table, flow, FLOW_OFFLOAD_DIR_REPLY) ||
+diff --git a/net/netfilter/nf_flow_table_ip.c b/net/netfilter/nf_flow_table_ip.c
+index b48a583b569..105d9087633 100644
+--- a/net/netfilter/nf_flow_table_ip.c
++++ b/net/netfilter/nf_flow_table_ip.c
+@@ -338,6 +338,8 @@ struct nf_flow_xmit {
+ 	const void		*dest;
+ 	const void		*source;
+ 	struct net_device	*outdev;
++	struct neighbour	*neigh;
++	bool			is_v6gw;
+ };
+ 
+ static unsigned int nf_flow_queue_xmit(struct net *net, struct sk_buff *skb,
+@@ -353,6 +355,10 @@ static unsigned int nf_flow_queue_xmit(struct net *net, struct sk_buff *skb,
+ 	}
+ 
+ 	skb->dev = dev;
++	if (xmit->neigh) {
++		neigh_output(xmit->neigh, skb, xmit->is_v6gw);
++		return NF_STOLEN;
++	}
+ 	dev_hard_header(skb, dev, ntohs(skb->protocol),
+ 			xmit->dest, xmit->source, skb->len);
+ 	dev_queue_xmit(skb);
+@@ -481,12 +487,12 @@ nf_flow_offload_ip_hook(void *priv, struct sk_buff *skb,
+ 			flow_offload_teardown(flow);
+ 			return NF_DROP;
+ 		}
+-		neigh = ip_neigh_gw4(rt->dst.dev, rt_nexthop(rt, flow->tuplehash[!dir].tuple.src_v4.s_addr));
++		neigh = ip_neigh_for_gw(rt, skb, &xmit.is_v6gw);
+ 		if (IS_ERR(neigh)) {
+ 			flow_offload_teardown(flow);
+ 			return NF_DROP;
+ 		}
+-		xmit.dest = neigh->ha;
++		xmit.neigh = neigh;
+ 		skb_dst_drop(skb);
+ 		skb_dst_set_noref(skb, &rt->dst);
+ 		break;
+@@ -801,7 +807,7 @@ nf_flow_offload_ipv6_hook(void *priv, struct sk_buff *skb,
+ 			flow_offload_teardown(flow);
+ 			return NF_DROP;
+ 		}
+-		xmit.dest = neigh->ha;
++		xmit.neigh = neigh;
+ 		skb_dst_drop(skb);
+ 		skb_dst_set_noref(skb, &rt->dst);
+ 		break;
+diff --git a/net/netfilter/nf_flow_table_offload.c b/net/netfilter/nf_flow_table_offload.c
+index fd4b823f781..b83b78c36da 100644
 --- a/net/netfilter/nf_flow_table_offload.c
 +++ b/net/netfilter/nf_flow_table_offload.c
-@@ -996,6 +996,9 @@
+@@ -1009,6 +1009,9 @@ static void flow_offload_work_add(struct flow_offload_work *offload)
  	struct nf_flow_rule *flow_rule[FLOW_OFFLOAD_DIR_MAX];
  	int err;
  
