@@ -19,8 +19,6 @@ mkdir -p "$TREE/package/tyfza1-pon-control"
 rsync -a --delete "$PORT/packages/tyfza1-pon-control/" "$TREE/package/tyfza1-pon-control/"
 mkdir -p "$TREE/package/tyfza1-storage"
 rsync -a --delete "$PORT/packages/tyfza1-storage/" "$TREE/package/tyfza1-storage/"
-cp "$PORT/host-patches/211-dnsmasq-ubus-lifetime.patch" \
-    "$TREE/package/network/services/dnsmasq/patches/211-dnsmasq-ubus-lifetime.patch"
 # hostapd patches apply to its unpacked source, not the OpenWrt tree root.
 cp "$PORT/host-patches/471-hostapd-acs-no-survey.patch" \
     "$TREE/package/network/services/hostapd/patches/471-hostapd-acs-no-survey.patch"

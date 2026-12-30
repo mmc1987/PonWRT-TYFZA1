@@ -32,7 +32,6 @@ if [ -e "$TREE/package/luci-theme-argon" ] && [ ! -L "$TREE/package/luci-theme-a
 fi
 ln -sfn "$ARGON" "$TREE/package/luci-theme-argon"
 ./scripts/feeds update packages luci
-cp "$P/port/host-patches/190-ttyd-foreign-uv-loop.patch" feeds/packages/utils/ttyd/patches/
 for change in 191-ttyd-package-defaults.patch 194-samba4-share-defaults.patch \
     196-batman-native-cfg80211.patch; do
     defaults="$P/port/host-patches/$change"

@@ -6,15 +6,15 @@ can inspect the scan results. Keep other survey errors fatal.
 
 --- a/src/ap/acs.c
 +++ b/src/ap/acs.c
-@@ -1367,7 +1367,10 @@ static void acs_scan_complete(struct hostapd_iface *iface)
- 		   iface->conf->acs_num_scans);
- 
+@@ -1463,6 +1463,11 @@
+ 	 * need not be this one. Every link of the scan keeps its scan_cb until
+ 	 * then, so that the event hands the survey to each of them. */
  	err = hostapd_drv_get_survey(iface->bss[0], 0);
--	if (err) {
 +	if (err == -EOPNOTSUPP) {
 +		wpa_printf(MSG_INFO,
 +			   "ACS: Survey unavailable, using BSS-based fallback");
-+	} else if (err) {
- 		wpa_printf(MSG_ERROR, "ACS: Failed to get survey data");
- 		goto fail;
- 	}
++		err = 0;
++	}
+ 
+ 	for (i = 0; i < n; i++) {
+ 		ifaces[i]->scan_cb = NULL;

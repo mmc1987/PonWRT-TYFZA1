@@ -9,7 +9,7 @@ mac80211 also requires NL80211_SCAN_FLAG_AP for scans on beaconing APs.
 
 --- a/iwinfo_nl80211.c
 +++ b/iwinfo_nl80211.c
-@@ -1143,12 +1143,31 @@
+@@ -1172,20 +1172,39 @@
  	__nl80211_wpactl_query(ifname, ##__VA_ARGS__, NULL)
  
  
@@ -34,14 +34,14 @@ mac80211 also requires NL80211_SCAN_FLAG_AP for scans on beaconing APs.
  	struct nl80211_msg_conveyor *req;
  	FILE *sysfs;
 +	int iftype = NL80211_IFTYPE_STATION;
-+
+ 
 +	/* AP-only radios cannot create a temporary station for scanning. */
 +	nl80211_request(ifname, NL80211_CMD_GET_WIPHY, 0,
 +	                nl80211_get_scan_iftype_cb, &iftype);
- 
++
  	req = nl80211_msg(ifname, NL80211_CMD_NEW_INTERFACE, 0);
  	if (req)
-@@ -1156,7 +1175,7 @@
+ 	{
  		snprintf(nif, sizeof(nif), "tmp.%s", ifname);
  
  		NLA_PUT_STRING(req->msg, NL80211_ATTR_IFNAME, nif);
@@ -50,16 +50,15 @@ mac80211 also requires NL80211_SCAN_FLAG_AP for scans on beaconing APs.
  
  		nl80211_send(req, NULL, NULL);
  
-@@ -2863,8 +2882,19 @@
- static int nl80211_get_scanlist_nl(const char *ifname, char *buf, int *len)
- {
- 	struct nl80211_scanlist sl = { .e = (struct iwinfo_scanlist_entry *)buf };
--
--	if (nl80211_request(ifname, NL80211_CMD_TRIGGER_SCAN, 0, NULL, NULL))
+@@ -2906,8 +2925,19 @@
+ 		.e = (struct iwinfo_scanlist_entry *)buf,
+ 		.max = IWINFO_BUFSIZE / sizeof(struct iwinfo_scanlist_entry),
+ 	};
 +	struct nl80211_msg_conveyor *req;
 +	int mode;
 +	bool ap_scan;
-+
+ 
+-	if (nl80211_request(ifname, NL80211_CMD_TRIGGER_SCAN, 0, NULL, NULL))
 +	ap_scan = !nl80211_get_mode(ifname, &mode) && mode == IWINFO_OPMODE_MASTER;
 +	req = nl80211_msg(ifname, NL80211_CMD_TRIGGER_SCAN, 0);
 +	if (!req)
@@ -72,13 +71,13 @@ mac80211 also requires NL80211_SCAN_FLAG_AP for scans on beaconing APs.
  		goto out;
  
  	if (nl80211_wait("nl80211", "scan",
-@@ -2877,6 +2907,9 @@
- 
+@@ -2921,6 +2951,9 @@
  	*len = sl.len * sizeof(struct iwinfo_scanlist_entry);
  	return 0;
-+
+ 
 +nla_put_failure:
 +	nl80211_free(req);
- 
++
  out:
  	*len = 0;
+ 	return -1;
