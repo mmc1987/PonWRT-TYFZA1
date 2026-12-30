@@ -83,7 +83,6 @@ else: sys.exit(2)
     (packages / "utils/ttyd/patches").mkdir(parents=True)
     patches = [(luci, patch) for patch in (root / "port/luci-patches").glob("*.patch")]
     patches.extend((packages, patch) for patch in (root / "port/host-patches").glob("*-defaults.patch"))
-    patches.append((packages, root / "port/host-patches/195-openvswitch-crc32c.patch"))
     patches.append((packages, root / "port/host-patches/196-batman-native-cfg80211.patch"))
     for feed, patch in patches:
         for line in patch.read_text().splitlines():
