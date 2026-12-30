@@ -1,11 +1,12 @@
 --- a/libapk/io_url_wget.c
 +++ b/libapk/io_url_wget.c
-@@ -7,12 +7,15 @@
+@@ -7,12 +7,16 @@
   * SPDX-License-Identifier: GPL-2.0-only
   */
  
 +#include <string.h>
 +#include <stdio.h>
++#include "apk_internal.h"
 +#include "apk_print.h"
  #include "apk_context.h"
  #include "apk_io.h"
@@ -17,7 +18,7 @@
  {
  	char timeout[16];
  	char *argv[16];
-@@ -32,3 +35,31 @@
+@@ -32,3 +36,31 @@
  
  	return apk_process_istream(argv, &ac->out, "wget");
  }
