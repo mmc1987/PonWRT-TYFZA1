@@ -1,6 +1,8 @@
+diff --git a/modules/luci-base/htdocs/luci-static/resources/network.js b/modules/luci-base/htdocs/luci-static/resources/network.js
+index c45a01f..6e93e54 100644
 --- a/modules/luci-base/htdocs/luci-static/resources/network.js
 +++ b/modules/luci-base/htdocs/luci-static/resources/network.js
-@@ -79,9 +79,10 @@
+@@ -79,9 +79,10 @@ const callIwinfoAssoclist = rpc.declare({
  const callIwinfoScan = rpc.declare({
  	object: 'iwinfo',
  	method: 'scan',
@@ -12,8 +14,7 @@
  });
  
  const callNetworkInterfaceDump = rpc.declare({
-@@ -3565,8 +3566,12 @@
- 	 * Returns a promise resolving to an array of scan result objects
+@@ -3719,7 +3720,11 @@ WifiDevice = baseclass.extend(/** @lends LuCI.network.WifiDevice.prototype */ {
  	 * describing the networks found in the vicinity.
  	 */
  	getScanList() {
@@ -26,21 +27,25 @@
  	},
  
  	/**
+diff --git a/modules/luci-base/po/zh_Hans/base.po b/modules/luci-base/po/zh_Hans/base.po
+index 3230bb5..592dfd6 100644
 --- a/modules/luci-base/po/zh_Hans/base.po
 +++ b/modules/luci-base/po/zh_Hans/base.po
-@@ -16560,3 +16560,9 @@
+@@ -12012,3 +12012,9 @@ msgstr "… 及另外 %d 个。"
  
- #~ msgid "Set Static"
- #~ msgstr "设为静态"
+ #~ msgid "…"
+ #~ msgstr "…"
 +
 +msgid "Scanning failed."
 +msgstr "扫描失败。"
 +
 +msgid "Each radio supports one AP, client or mesh interface. Use the other radio for the downstream hotspot. WDS is not supported."
 +msgstr "每个射频支持一个 AP、客户端或 Mesh 接口。中继热点请使用另一个射频。不支持 WDS。"
+diff --git a/modules/luci-base/root/usr/share/rpcd/ucode/luci b/modules/luci-base/root/usr/share/rpcd/ucode/luci
+index 8164de9..b010c64 100644
 --- a/modules/luci-base/root/usr/share/rpcd/ucode/luci
 +++ b/modules/luci-base/root/usr/share/rpcd/ucode/luci
-@@ -284,6 +284,16 @@
+@@ -228,6 +228,16 @@ const methods = {
  				mptcp:      access('/proc/sys/net/mptcp/enabled'),
  			};
  
@@ -57,20 +62,22 @@
  			const wifi_features = [ 
  				'11ac',
  				'11ax',
+diff --git a/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js b/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js
+index 94b5a0f..4579e65 100644
 --- a/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js
 +++ b/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js
-@@ -13,6 +13,10 @@
- 'require uqr';
+@@ -14,6 +14,10 @@
  
  const isReadonlyView = !L.hasViewPermission();
-+
+ 
 +function isSingleRoleRadio(name) {
 +	return L.hasSystemFeature('wifi_single_role', uci.get('wireless', name, 'path')) === true;
 +}
- 
++
  function count_changes(section_id) {
  	const changes = ui.changes.changes?.wireless;
-@@ -994,6 +998,7 @@
+ 	if (!Array.isArray(changes)) return 0;
+@@ -1125,6 +1129,7 @@ return view.extend({
  		s.addModalOptions = function(s) {
  			return network.getWifiNetwork(s.section).then(function(radioNet) {
  				const hwtype = uci.get('wireless', radioNet.getWifiDeviceName(), 'type');
@@ -78,13 +85,11 @@
  				const have_mesh = L.hasSystemFeature('hostapd', 'mesh') || L.hasSystemFeature('wpasupplicant', 'mesh');
  				let o, ss;
  
-@@ -1079,8 +1084,11 @@
- 				o = ss.taboption('general', form.ListValue, 'mode', _('Mode') , !have_mesh ? '<a id="installmesh" href="%s" target="_blank" rel="noreferrer">%s</a>'
+@@ -1214,7 +1219,10 @@ return view.extend({
  						.format(L.url('admin/system/package-manager') + '?query=wpad-mesh', _('802.11s? Install mesh wpad') ) : '');
  				o.value('ap', _('Access Point'));
--				o.value('sta', _('Client'));
+ 				o.value('sta', _('Client'));
 -				o.value('adhoc', _('Ad-Hoc'));
-+				o.value('sta', _('Client'));
 +				if (singleRole)
 +					o.description = _('Each radio supports one AP, client or mesh interface. Use the other radio for the downstream hotspot. WDS is not supported.');
 +				else
@@ -92,8 +97,7 @@
  
  				o = ss.taboption('general', form.Value, 'mesh_id', _('Mesh Id'));
  				o.depends('mode', 'mesh');
-@@ -1165,8 +1173,8 @@
- 					const mode = ss.children.find(obj => obj.option === 'mode');
+@@ -1300,7 +1308,7 @@ return view.extend({
  					const bssid = ss.children.find(obj => obj.option === 'bssid');
  
  					if (have_mesh) mode.value('mesh', '802.11s');
@@ -102,17 +106,18 @@
  					mode.value('monitor', _('Monitor'));
  
  					bssid.depends('mode', 'adhoc');
-@@ -1196,7 +1204,7 @@
+@@ -1329,8 +1337,8 @@ return view.extend({
+ 						}, this));
  					};
  
 -					mode.value('ap-wds', '%s (%s)'.format(_('Access Point'), _('WDS')));
-+					if (!singleRole) mode.value('ap-wds', '%s (%s)'.format(_('Access Point'), _('WDS')));
 -					mode.value('sta-wds', '%s (%s)'.format(_('Client'), _('WDS')));
++					if (!singleRole) mode.value('ap-wds', '%s (%s)'.format(_('Access Point'), _('WDS')));
 +					if (!singleRole) mode.value('sta-wds', '%s (%s)'.format(_('Client'), _('WDS')));
  
  					mode.write = function(section_id, value) {
  						switch (value) {
-@@ -2284,7 +2292,9 @@
+@@ -2420,7 +2428,9 @@ return view.extend({
  						results.push(scanCache[k]);
  
  				results.sort(function(a, b) {
@@ -123,7 +128,7 @@
  
  					if (diff)
  						return diff;
-@@ -2329,7 +2339,19 @@
+@@ -2465,7 +2475,19 @@ return view.extend({
  				stop.disabled = false;
  				stop.style.display = '';
  				stop.classList.remove('spinning');
@@ -144,7 +149,8 @@
  		};
  
  		s.handleScanStartStop = function(ev) {
-@@ -2520,3 +2542,7 @@
+@@ -2664,6 +2686,10 @@ return view.extend({
+ 			}
  
  			replace = s2.option(form.Flag, 'replace', _('Replace wireless configuration'), _('Check this option to delete the existing networks from this radio.'));
 +			if (isSingleRoleRadio(radioDev.getName())) {
@@ -152,9 +158,13 @@
 +				replace.readonly = true;
 +			}
  
+ 			name = s2.option(form.Value, 'name', _('Name of the new network'),
+ 				_('Name for OpenWrt network configuration. (No relation to wireless network name/SSID)') + '<br />' +
+diff --git a/modules/luci-mod-status/htdocs/luci-static/resources/view/status/channel_analysis.js b/modules/luci-mod-status/htdocs/luci-static/resources/view/status/channel_analysis.js
+index 30dc22f..93be479 100644
 --- a/modules/luci-mod-status/htdocs/luci-static/resources/view/status/channel_analysis.js
 +++ b/modules/luci-mod-status/htdocs/luci-static/resources/view/status/channel_analysis.js
-@@ -389,7 +389,13 @@
+@@ -389,7 +389,13 @@ return view.extend({
  				radio.loadedOnce = true;
  				poll.stop();
  			}

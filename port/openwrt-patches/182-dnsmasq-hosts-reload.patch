@@ -1,16 +1,19 @@
-Subject: [PATCH] dnsmasq: fix hosts directory reload memory leaks
-
+diff --git a/package/network/services/dnsmasq/Makefile b/package/network/services/dnsmasq/Makefile
+index ced5ba4..5dfda2b 100644
 --- a/package/network/services/dnsmasq/Makefile
 +++ b/package/network/services/dnsmasq/Makefile
 @@ -10,7 +10,7 @@ include $(TOPDIR)/rules.mk
  PKG_NAME:=dnsmasq
  PKG_UPSTREAM_VERSION:=2.93
  PKG_VERSION:=$(subst test,~~test,$(subst rc,~rc,$(PKG_UPSTREAM_VERSION)))
--PKG_RELEASE:=3
-+PKG_RELEASE:=4
+-PKG_RELEASE:=28
++PKG_RELEASE:=29
  
  PKG_SOURCE:=$(PKG_NAME)-$(PKG_UPSTREAM_VERSION).tar.xz
  PKG_SOURCE_URL:=https://thekelleys.org.uk/dnsmasq/
+diff --git a/package/network/services/dnsmasq/patches/210-free-scandir-entries.patch b/package/network/services/dnsmasq/patches/210-free-scandir-entries.patch
+new file mode 100644
+index 0000000..be39468
 --- /dev/null
 +++ b/package/network/services/dnsmasq/patches/210-free-scandir-entries.patch
 @@ -0,0 +1,21 @@

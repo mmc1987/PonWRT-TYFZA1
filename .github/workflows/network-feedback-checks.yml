@@ -31,7 +31,7 @@ jobs:
       - name: Fetch the LuCI revision used for the address regression
         run: |
           git init artifacts/luci-reference
-          git -C artifacts/luci-reference fetch --depth=1 https://git.openwrt.org/project/luci.git 86d1549227ffef9cf60418583b7b4b9b0b06bc08
+          git -C artifacts/luci-reference fetch --depth=1 https://git.openwrt.org/project/luci.git ff50f328bfa7de48669c3605274138ad77923eb0
           git -C artifacts/luci-reference checkout --detach FETCH_HEAD
       - name: Check LAN address validation and patch compatibility
         run: python3 scripts/test_lan_address_ui.py --feed artifacts/luci-reference

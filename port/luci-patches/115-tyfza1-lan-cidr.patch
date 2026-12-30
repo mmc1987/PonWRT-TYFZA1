@@ -1,33 +1,30 @@
-From: TYFZA1 native port
-Subject: [PATCH] luci: require explicit masks in IPv4 lists and detect address-list connectivity changes
-
-A bare address in list mode has no visible netmask control and netifd uses
-/32 when network.lan.netmask is absent. Require CIDR or dotted-mask notation
-there; preserve the traditional address plus separate netmask form.
-
+diff --git a/modules/luci-base/htdocs/luci-static/resources/protocol/static.js b/modules/luci-base/htdocs/luci-static/resources/protocol/static.js
+index cb541fd..105e86f 100644
 --- a/modules/luci-base/htdocs/luci-static/resources/protocol/static.js
 +++ b/modules/luci-base/htdocs/luci-static/resources/protocol/static.js
-@@ -96,7 +96,7 @@
+@@ -97,7 +97,7 @@ return network.registerProtocol('static', {
  			if (prefix == null)
  				return;
  
--			this.datatype = 'or(cidr4,ipmask4)';
+-			this.datatype = 'ip4addr(0,"netmask")';
 +			this.datatype = 'or(cidr4,ipnet4)';
  
- 			let parent = L.dom.parent(ev.target, '.cbi-value-field');
- 			L.dom.content(parent, form.DynamicList.prototype.renderWidget.apply(this, [
-@@ -116,7 +116,7 @@
+ 			let parent = dom.parent(ev.target, '.cbi-value-field');
+ 			dom.content(parent, form.DynamicList.prototype.renderWidget.apply(this, [
+@@ -117,7 +117,7 @@ return network.registerProtocol('static', {
  			const widget = isCIDR(cfgvalue) ? 'DynamicList' : 'Value';
  
  			if (widget == 'DynamicList') {
--				this.datatype = 'or(cidr4,ipmask4)';
+-				this.datatype = 'ip4addr(0,"netmask")';
 +				this.datatype = 'or(cidr4,ipnet4)';
  				this.placeholder = _('Add IPv4 address…');
  			}
  			else {
+diff --git a/modules/luci-base/htdocs/luci-static/resources/ui.js b/modules/luci-base/htdocs/luci-static/resources/ui.js
+index 55cb962..f966951 100644
 --- a/modules/luci-base/htdocs/luci-static/resources/ui.js
 +++ b/modules/luci-base/htdocs/luci-static/resources/ui.js
-@@ -5321,8 +5321,9 @@
+@@ -5657,8 +5657,9 @@ const UI = baseclass.extend(/** @lends LuCI.ui.prototype */ {
  						for (let j = 0; this.changes && this.changes.network && j < this.changes.network.length; j++) {
  							const chg = this.changes.network[j];
  
@@ -39,9 +36,11 @@ there; preserve the traditional address plus separate netmask form.
  								return iif;
  						}
  					}
+diff --git a/modules/luci-base/ucode/template/header.ut b/modules/luci-base/ucode/template/header.ut
+index f23e5e4..f76bb8a 100644
 --- a/modules/luci-base/ucode/template/header.ut
 +++ b/modules/luci-base/ucode/template/header.ut
-@@ -5,6 +5,7 @@
+@@ -4,6 +4,7 @@
  -#}
  
  {%

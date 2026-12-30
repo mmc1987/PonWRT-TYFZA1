@@ -1,6 +1,8 @@
+diff --git a/applications/luci-app-package-manager/htdocs/luci-static/resources/view/package-manager.js b/applications/luci-app-package-manager/htdocs/luci-static/resources/view/package-manager.js
+index 9077b5c..5efa4a9 100644
 --- a/applications/luci-app-package-manager/htdocs/luci-static/resources/view/package-manager.js
 +++ b/applications/luci-app-package-manager/htdocs/luci-static/resources/view/package-manager.js
-@@ -1139,8 +1139,10 @@
+@@ -1139,8 +1139,10 @@ function handlePkg(ev)
  					}, this, res)
  				}, _('Dismiss'))));
  		}).catch(function(err) {
@@ -11,10 +13,12 @@
  		});
  	});
  }
+diff --git a/applications/luci-app-package-manager/po/zh_Hans/package-manager.po b/applications/luci-app-package-manager/po/zh_Hans/package-manager.po
+index ea81823..f2b1aef 100644
 --- a/applications/luci-app-package-manager/po/zh_Hans/package-manager.po
 +++ b/applications/luci-app-package-manager/po/zh_Hans/package-manager.po
-@@ -413,3 +413,6 @@
- #: applications/luci-app-package-manager/htdocs/luci-static/resources/view/package-manager.js:1034
+@@ -299,3 +299,6 @@ msgstr "~%1024mB 已压缩"
+ 
  msgid "~%1024mB installed"
  msgstr "~%1024mB 已安装"
 +

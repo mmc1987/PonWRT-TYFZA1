@@ -11,8 +11,8 @@ root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'tools'))
 from uci_config import field, quote, validate
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--payload', type=Path, default=root / 'artifacts/full-pon-control-transactions-6.18.55')
-parser.add_argument('--old-payload', type=Path, default=root / 'artifacts/full-pon-review-fixes-6.18.55')
+parser.add_argument('--payload', type=Path, default=root / 'artifacts/full-pon-control-transactions-6.18.71')
+parser.add_argument('--old-payload', type=Path, default=root / 'artifacts/full-pon-review-fixes-6.18.71')
 args = parser.parse_args()
 checks = []
 
