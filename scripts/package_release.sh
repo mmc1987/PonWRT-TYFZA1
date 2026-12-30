@@ -32,8 +32,11 @@ MTD=$1
     "$MTD/ubi-utils/ubirsvol.c" "$MTD/libmtd.a" "$MTD/libubi.a" -o "$OUT/ubirsvol"
 "$STRIP" "$OUT/ubirsvol"
 make -C "$SOURCE" tools-only_defconfig
+"$SOURCE/scripts/config" --file "$SOURCE/.config" \
+    --disable TOOLS_KWBIMAGE --disable TOOLS_LIBCRYPTO --disable TOOLS_MKEFICAPSULE
+make -C "$SOURCE" olddefconfig
 make -C "$SOURCE" -j2 envtools CC="$CC" STRIP="$STRIP" \
-    KBUILD_HOSTCFLAGS=-Os KBUILD_HOSTLDFLAGS=-static
+    ARCH=sandbox NO_PYTHON=1 KBUILD_HOSTCFLAGS=-Os KBUILD_HOSTLDFLAGS=-static
 cp "$SOURCE/tools/env/fw_printenv" "$OUT/fw_printenv"
 "$STRIP" "$OUT/fw_printenv"
 cp "$OUT/fw_printenv" "$OUT/fw_setenv"

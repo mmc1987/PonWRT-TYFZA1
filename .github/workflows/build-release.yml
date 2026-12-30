@@ -31,7 +31,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  prechecks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Install precheck dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git python3 nodejs patch curl
+      - name: Obtain locked OpenWrt source
+        run: sh port/scripts/prepare.sh sources/openwrt
+      - name: Apply overlay and patches
+        run: sh port/scripts/sync-overlay.sh sources/openwrt
+      - name: Prepare feeds and package patches
+        run: sh scripts/prepare_luci_feeds.sh sources/openwrt
+      - name: Verify patch idempotence and JS syntax
+        run: sh scripts/test_patch_idempotence.sh sources/openwrt
+
   firmware:
+    needs: prechecks
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
@@ -164,6 +186,18 @@ jobs:
         run: |
           export PATH="/usr/lib/llvm-18/bin:$PATH"
           sh port/scripts/build.sh sources/openwrt "$(nproc)" 2>&1 | tee artifacts/build.log
+      - name: Upload firmware images early
+        if: success()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: firmware-images-early
+          path: |
+            sources/openwrt/bin/targets/rtl9617c/generic/*-kernel.itb
+            sources/openwrt/bin/targets/rtl9617c/generic/*-squashfs-rootfs.squashfs
+            sources/openwrt/bin/targets/rtl9617c/generic/*-squashfs-sysupgrade.bin
+            artifacts/build.log
+          retention-days: 7
+          if-no-files-found: error
       - name: Upload failed build logs
         if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
