@@ -45,6 +45,8 @@ jobs:
           sudo apt-get install -y git python3 nodejs patch curl
       - name: Obtain locked OpenWrt source
         run: sh port/scripts/prepare.sh sources/openwrt
+      - name: Verify release input versions
+        run: sh scripts/test_release_inputs.sh sources/openwrt
       - name: Apply overlay and patches
         run: sh port/scripts/sync-overlay.sh sources/openwrt
       - name: Prepare feeds and package patches
